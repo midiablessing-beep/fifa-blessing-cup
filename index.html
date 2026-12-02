@@ -910,6 +910,13 @@ function renderChampDetail(id) {
       <span class="badge ${c.finished?'badge-done':'badge-active'}">${c.finished?'FINALIZADO':'EM ANDAMENTO'}</span>
       <span style="color:var(--gray-light);font-size:13px">${c.players.length} jogadores · criado em ${c.createdAt||''}</span>
     </div>
+    ${c.format==='chapas-4' ? `<div class="card" style="line-height:1.7">
+      <div class="card-title">CLASSIFICAÇÃO INDIVIDUAL · 4 JOGOS POR PESSOA</div>
+      <p>Chapa A: Leo, Henrique e Lucas.<br>Chapa B: Mateus, Heitor, Gabriel e Victor.</p>
+      <p>As chapas definem os confrontos. Cada jogador soma seus próprios pontos: vitória 3, empate 1, derrota 0.</p>
+      <p>Desempate: saldo de gols e depois gols marcados. Campeão: quem liderar após os 14 jogos.</p>
+      <p>5 minutos por tempo · 14 minutos reservados por partida.<br>Início previsto: 18h00 · intervalo: 19h38–19h48 · término previsto: 21h26.</p>
+    </div>` : ''}
     <div class="tabs">
       <button class="tab ${currentChampTab==='matches'?'active':''}" onclick="setChampTab('matches')">⚽ JOGOS</button>
       <button class="tab ${currentChampTab==='table'?'active':''}" onclick="setChampTab('table')">📋 TABELA</button>
@@ -940,7 +947,9 @@ function renderMatches(c) {
   const rounds = [...new Set(c.matches.map(m=>m.round))];
   let html = '';
   rounds.forEach(r=>{
-    html += `<div class="round-header">RODADA ${r}</div>`;
+    if(c.format==='chapas-4' && r===8) html += '<div class="card" style="border-color:var(--orange)">☕ 19h38–19h48 · Intervalo de 10 minutos</div>';
+    const scheduled = c.matches.find(m=>m.round===r);
+    html += `<div class="round-header">${c.format==='chapas-4' ? `JOGO ${r} · ${scheduled.time.replace(':','h')} (previsto)` : `RODADA ${r}`}</div>`;
     c.matches.filter(m=>m.round===r).forEach(m=>{
       const hp=state.players.find(p=>p.id===m.home), ap=state.players.find(p=>p.id===m.away);
       if(!hp||!ap) return;
@@ -1010,7 +1019,9 @@ function calcTable(c) {
     else if(m.homeGoals===m.awayGoals){ h.e++;h.pts++;a.e++;a.pts++; }
     else { a.v++;a.pts+=3;h.d++; }
   });
-  return Object.values(rows).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
+  return Object.values(rows).sort(c.format==='chapas-4'
+    ? (a,b)=>b.pts-a.pts||b.sg-a.sg||b.gf-a.gf
+    : (a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
 }
 
 function renderTable(c) {
