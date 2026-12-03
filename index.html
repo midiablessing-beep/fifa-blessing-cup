@@ -245,7 +245,11 @@
   <div class="page active" id="page-home">
     <div class="section-title">PAINEL PRINCIPAL</div>
     <div id="home-podium"></div>
-    <div class="grid-3" id="home-stats"></div>
+    <div class="section-title">RANKING GERAL</div>
+    <div class="card">
+      <div class="card-title">ACUMULADO DE TODOS OS CAMPEONATOS</div>
+      <div id="home-ranking"></div>
+    </div>
     <div id="home-best-match" style="margin-top:20px"></div>
     <div class="grid-2" style="margin-top:12px">
       <div>
@@ -1074,8 +1078,8 @@ function titleBadge(pid) {
   return `<span style="display:inline-block;color:var(--yellow);font-size:14px;font-weight:700;white-space:nowrap" title="Títulos em campeonatos finalizados">🏆 ${count} ${count===1?'título':'títulos'}</span>`;
 }
 
-function renderGeneral() {
-  const el = document.getElementById('general-table');
+function renderGeneral(targetId='general-table') {
+  const el = document.getElementById(targetId);
   if(!el) return;
   if(!state.championships.length){ el.innerHTML='<div class="empty-state"><div class="empty-icon">📊</div><p>Nenhum campeonato ainda</p></div>'; return; }
   const totals = {};
@@ -1347,16 +1351,8 @@ function renderPodium() {
 
 // ===== HOME =====
 function renderHome() {
-  const totalPlayers=activePlayers().length;
-  const totalChamps=state.championships.length;
-  const totalMatches=state.championships.reduce((s,c)=>s+c.matches.filter(m=>m.done).length,0);
   renderPodium();
-  const el=document.getElementById('home-stats');
-  if(!el) return;
-  el.innerHTML=`
-    <div class="stat-box"><div class="stat-val">${totalPlayers}</div><div class="stat-lbl">Jogadores</div></div>
-    <div class="stat-box"><div class="stat-val">${totalChamps}</div><div class="stat-lbl">Campeonatos</div></div>
-    <div class="stat-box"><div class="stat-val">${totalMatches}</div><div class="stat-lbl">Jogos Realizados</div></div>`;
+  renderGeneral('home-ranking');
   const allDone=[];
   state.championships.forEach(c=>{
     c.matches.filter(m=>m.done).forEach(m=>{
