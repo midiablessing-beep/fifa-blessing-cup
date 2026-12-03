@@ -412,6 +412,7 @@ const PHOTOS_COL = collection(db, "photos");  // fotos em documentos separados
 
 // ===== STATE =====
 let state = { players: [], championships: [] };
+function activePlayers() { return state.players.filter(p=>!p.inactive); }
 let photos = {};   // { [playerId]: base64string }
 let saveTimeout = null;
 
@@ -767,8 +768,8 @@ function playerAvatar(p, size=36, fontSize=16) {
 function renderPlayers() {
   const el = document.getElementById('player-list');
   if(!el) return;
-  if(!state.players.length) { el.innerHTML='<div class="empty-state"><div class="empty-icon">👤</div><p>Nenhum jogador ainda</p></div>'; return; }
-  el.innerHTML = state.players.map(p=>`
+  if(!activePlayers().length) { el.innerHTML='<div class="empty-state"><div class="empty-icon">👤</div><p>Nenhum jogador ainda</p></div>'; return; }
+  el.innerHTML = activePlayers().map(p=>`
     <div class="match-card" style="margin-bottom:8px;padding:10px 14px">
       ${playerAvatar(p, 40, 16)}
       <div style="flex:1;margin-left:10px">
@@ -817,8 +818,8 @@ function renderChampsList() {
 
   selectedPills = [];
   const sel = document.getElementById('champ-player-select');
-  if(!state.players.length) { sel.innerHTML='<span style="color:var(--gray-light);font-size:13px">Cadastre jogadores primeiro</span>'; }
-  else sel.innerHTML = state.players.map(p=>`
+  if(!activePlayers().length) { sel.innerHTML='<span style="color:var(--gray-light);font-size:13px">Cadastre jogadores primeiro</span>'; }
+  else sel.innerHTML = activePlayers().map(p=>`
     <span class="player-pill" id="pill-${p.id}" onclick="togglePill(${p.id})">
       ${(photos[String(p.id)]||p.photo) ? `<img src="${photos[String(p.id)]||p.photo}" style="width:24px;height:24px;border-radius:50%;object-fit:cover">` : `<span class="pav">${initials(p.name)}</span>`}${p.nick||p.name}
     </span>`).join('');
@@ -863,7 +864,7 @@ async function createChamp() {
   const name = document.getElementById('inp-champ-name').value.trim();
   if(!name) { toast('Digite o nome do campeonato'); return; }
   if(selectedPills.length < 2) { toast('Selecione pelo menos 2 jogadores'); return; }
-  const players = state.players.filter(p=>selectedPills.includes(p.id));
+  const players = activePlayers().filter(p=>selectedPills.includes(p.id));
   const matches = generateMatches(players);
   const champ = { id: Date.now(), name, players: players.map(p=>p.id), matches, finished: false, createdAt: new Date().toLocaleDateString('pt-BR') };
   state.championships.push(champ);
@@ -1059,7 +1060,7 @@ function renderGeneral() {
       t.pts+=r.pts;t.j+=r.j;t.v+=r.v;t.e+=r.e;t.d+=r.d;t.gf+=r.gf;t.gc+=r.gc;t.sg+=r.sg;t.champs++;
     });
   });
-  const sorted=Object.values(totals).filter(x=>x.j>0).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
+  const sorted=Object.values(totals).filter(x=>x.j>0 && activePlayers().some(p=>p.id===x.pid)).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
   if(!sorted.length){ el.innerHTML='<div class="empty-state"><p>Nenhum jogo registrado ainda</p></div>'; return; }
   let html=`<div style="overflow-x:auto"><table class="data-table"><thead><tr>
     <th>#</th><th>Jogador</th><th>Camps</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GF</th><th>GC</th><th>SG</th><th>PTS</th>
@@ -1085,9 +1086,9 @@ function renderGeneral() {
 function renderStats() {
   const sel=document.getElementById('stats-player-select');
   if(!sel) return;
-  if(!state.players.length){ sel.innerHTML='<div class="empty-state"><div class="empty-icon">📈</div><p>Cadastre jogadores primeiro</p></div>'; return; }
+  if(!activePlayers().length){ sel.innerHTML='<div class="empty-state"><div class="empty-icon">📈</div><p>Cadastre jogadores primeiro</p></div>'; return; }
   sel.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px">`+
-    state.players.map(p=>`<button class="player-pill" onclick="showPlayerStats(${p.id})" id="statpill-${p.id}">
+    activePlayers().map(p=>`<button class="player-pill" onclick="showPlayerStats(${p.id})" id="statpill-${p.id}">
       ${(photos[String(p.id)]||p.photo) ? `<img src="${photos[String(p.id)]||p.photo}" style="width:24px;height:24px;border-radius:50%;object-fit:cover">` : `<span class="pav">${initials(p.name)}</span>`}${p.nick||p.name}</button>`).join('')+`</div>`;
   document.getElementById('stats-content').innerHTML='<div class="empty-state"><p>Selecione um jogador para ver as estatísticas</p></div>';
 }
@@ -1216,7 +1217,7 @@ function renderPodium() {
       t.pts+=r.pts;t.j+=r.j;t.v+=r.v;t.e+=r.e;t.d+=r.d;t.gf+=r.gf;t.gc+=r.gc;t.sg+=r.sg;
     });
   });
-  const sorted=Object.values(totals).filter(x=>x.j>0).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
+  const sorted=Object.values(totals).filter(x=>x.j>0 && activePlayers().some(p=>p.id===x.pid)).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
   if(!sorted.length) { el.innerHTML=''; return; }
   const top3 = sorted.slice(0,3);
   const medals = ['🥇','🥈','🥉'];
@@ -1255,7 +1256,7 @@ function renderPodium() {
 
 // ===== HOME =====
 function renderHome() {
-  const totalPlayers=state.players.length;
+  const totalPlayers=activePlayers().length;
   const totalChamps=state.championships.length;
   const totalMatches=state.championships.reduce((s,c)=>s+c.matches.filter(m=>m.done).length,0);
   renderPodium();
@@ -1478,11 +1479,11 @@ function renderDraw() {
   // Player select pills
   const ps = document.getElementById('draw-player-select');
   if(ps) {
-    if(!state.players.length) {
+    if(!activePlayers().length) {
       ps.innerHTML = '<span style="color:var(--gray-light);font-size:13px">Cadastre jogadores primeiro na aba Jogadores</span>';
     } else {
       ps.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">`+
-        state.players.map(p=>`
+        activePlayers().map(p=>`
           <button class="player-pill ${selectedDrawPlayers.includes(p.id)?'selected':''}" id="dpill-${p.id}" onclick="toggleDrawPlayer(${p.id})">
             ${(photos[String(p.id)]||p.photo)?`<img src="${photos[String(p.id)]||p.photo}" style="width:24px;height:24px;border-radius:50%;object-fit:cover">`:`<span class="pav">${initials(p.name)}</span>`}
             ${p.nick||p.name}
