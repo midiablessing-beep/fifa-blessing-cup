@@ -348,6 +348,15 @@
   </div>
 </main>
 
+<dialog id="stat-history" style="margin:auto;width:min(920px,94vw);max-height:88vh;overflow:auto;background:var(--black2);color:var(--white);border:1px solid var(--orange);border-radius:14px;padding:24px">
+  <form method="dialog" style="text-align:right"><button class="btn btn-secondary" aria-label="Fechar histórico">Fechar</button></form>
+  <div id="stat-history-content"></div>
+</dialog>
+<style>
+  #stat-history::backdrop{background:rgba(0,0,0,.75)}
+  button.stat-box{font:inherit;color:inherit;cursor:pointer;width:100%}
+  button.stat-box:hover,button.stat-box:focus-visible{border-color:var(--orange);outline:2px solid var(--orange);outline-offset:2px}
+</style>
 <!-- EDIT PLAYER MODAL -->
 <div id="edit-overlay">
   <div id="edit-box">
@@ -1112,6 +1121,53 @@ function renderStats() {
   document.getElementById('stats-content').innerHTML='<div class="empty-state"><p>Selecione um jogador para ver as estatísticas</p></div>';
 }
 
+function playerMatchHistory(pid) {
+  return state.championships.flatMap(c=>c.players.includes(pid) ? c.matches.filter(m=>
+    m.done && (m.home===pid || m.away===pid) && c.players.includes(m.home) && c.players.includes(m.away)
+  ).map(m=>{
+    const home=m.home===pid;
+    const gf=home?m.homeGoals:m.awayGoals, gc=home?m.awayGoals:m.homeGoals;
+    return {champ:c.name,game:m.id,round:m.round,opponent:home?m.away:m.home,gf,gc,
+      result:gf>gc?'v':gf===gc?'e':'d',pts:gf>gc?3:gf===gc?1:0};
+  }) : []);
+}
+
+function historyText(value) {
+  return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showStatHistory(pid,metric) {
+  const labels={pts:'Pontos',j:'Jogos',v:'Vitórias',e:'Empates',d:'Derrotas',wr:'Aproveitamento',gf:'Gols feitos',gc:'Gols sofridos',sg:'Saldo de gols'};
+  if(!labels[metric]) return;
+  const player=state.players.find(p=>p.id===pid);
+  if(!player) return;
+  const all=playerMatchHistory(pid);
+  const games=all.filter(m=>['v','e','d'].includes(metric)?m.result===metric:['gf','gc'].includes(metric)?m[metric]>0:true);
+  const opponentName=id=>historyText(state.players.find(p=>p.id===id)?.nick || state.players.find(p=>p.id===id)?.name || 'Jogador');
+  const sums=all.reduce((s,m)=>({pts:s.pts+m.pts,gf:s.gf+m.gf,gc:s.gc+m.gc}),{pts:0,gf:0,gc:0});
+  const amount=metric==='wr'?(all.length?Math.round(all.filter(m=>m.result==='v').length/all.length*100):0)+'%':metric==='sg'?sums.gf-sums.gc:['pts','gf','gc'].includes(metric)?sums[metric]:games.length;
+  let html=`<h2 id="stat-history-title" style="margin:12px 0">${labels[metric]} · ${historyText(player.nick||player.name)}</h2><p style="margin-bottom:16px;font-size:18px">Total: <strong>${amount}</strong></p>`;
+  if(metric==='wr') html+='<p>Aproveitamento exibido: vitórias ÷ jogos × 100, arredondado.</p>';
+  if(metric==='pts') html+='<p>Vitória: 3 pontos · empate: 1 ponto · derrota: 0 pontos.</p>';
+  if(['gf','gc','sg'].includes(metric)) {
+    const grouped={};
+    games.forEach(m=>{const row=grouped[m.opponent] ||= {id:m.opponent,j:0,gf:0,gc:0};row.j++;row.gf+=m.gf;row.gc+=m.gc;});
+    const rows=Object.values(grouped).sort((a,b)=>metric==='sg'?(b.gf-b.gc)-(a.gf-a.gc):b[metric]-a[metric]);
+    const headers=metric==='gf'?'<th>Gols marcados contra</th>':metric==='gc'?'<th>Gols sofridos contra</th>':'<th>Gols feitos</th><th>Gols sofridos</th><th>Saldo</th>';
+    html+=`<h3 style="margin-top:20px">Por adversário</h3><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Adversário</th>${headers}</tr></thead><tbody>`;
+    html+=rows.map(r=>`<tr><td>${opponentName(r.id)}</td>${metric==='sg'?`<td>${r.gf}</td><td>${r.gc}</td><td>${r.gf-r.gc}</td>`:`<td>${r[metric]}</td>`}</tr>`).join('');
+    html+=`</tbody><tfoot><tr><th>Total</th>${metric==='sg'?`<th>${sums.gf}</th><th>${sums.gc}</th><th>${sums.gf-sums.gc}</th>`:`<th>${sums[metric]}</th>`}</tr></tfoot></table></div>`;
+  }
+  html+='<h3 style="margin:20px 0 8px">Histórico de partidas</h3><p>Placar apresentado sempre com os gols do jogador selecionado primeiro.</p>';
+  html+=games.length?`<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Campeonato</th><th>Jogo</th><th>Adversário</th><th>Placar</th><th>Resultado</th><th>Pontos</th></tr></thead><tbody>${games.map(m=>`<tr><td>${historyText(m.champ)}</td><td>${m.game}</td><td>${opponentName(m.opponent)}</td><td style="white-space:nowrap">${m.gf} × ${m.gc}</td><td>${{v:'Vitória',e:'Empate',d:'Derrota'}[m.result]}</td><td>${m.pts}</td></tr>`).join('')}</tbody></table></div>`:'<p style="padding:20px 0">Nenhuma partida para esta estatística.</p>';
+  document.getElementById('stat-history-content').innerHTML=html;
+  const dialog=document.getElementById('stat-history');
+  dialog.setAttribute('aria-labelledby','stat-history-title');
+  if(!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
+}
+window.showStatHistory=showStatHistory;
+
 function showPlayerStats(pid) {
   document.querySelectorAll('[id^="statpill-"]').forEach(x=>x.classList.remove('selected'));
   const pill=document.getElementById('statpill-'+pid);
@@ -1191,16 +1247,15 @@ function showPlayerStats(pid) {
         <div><div style="font-family:'Bebas Neue';font-size:32px">${p.name}</div>${p.nick?`<div style="color:var(--gray-light)">"${p.nick}"</div>`:''}</div>
       </div>
       <div class="grid-3" style="gap:10px">
-        <div class="stat-box"><div class="stat-val">${total.pts}</div><div class="stat-lbl">Pontos</div></div>
-        <div class="stat-box"><div class="stat-val">${total.j}</div><div class="stat-lbl">Jogos</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:var(--green)">${total.v}</div><div class="stat-lbl">Vitórias</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:var(--yellow)">${total.e}</div><div class="stat-lbl">Empates</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:var(--red)">${total.d}</div><div class="stat-lbl">Derrotas</div></div>
-        <div class="stat-box"><div class="stat-val">${wr}%</div><div class="stat-lbl">Aproveit.</div></div>
-        <div class="stat-box"><div class="stat-val">${total.gf}</div><div class="stat-lbl">Gols Feitos</div></div>
-        <div class="stat-box"><div class="stat-val">${total.gc}</div><div class="stat-lbl">Gols Sofridos</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:${total.sg>=0?'var(--green)':'var(--red)'}">
-          ${total.sg>0?'+':''}${total.sg}</div><div class="stat-lbl">Saldo</div></div>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'pts')" aria-label="Ver histórico: Pontos"><div class="stat-val" style="color:var(--orange)">${total.pts}</div><div class="stat-lbl">Pontos</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'j')" aria-label="Ver histórico: Jogos"><div class="stat-val" style="color:var(--orange)">${total.j}</div><div class="stat-lbl">Jogos</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'v')" aria-label="Ver histórico: Vitórias"><div class="stat-val" style="color:var(--green)">${total.v}</div><div class="stat-lbl">Vitórias</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'e')" aria-label="Ver histórico: Empates"><div class="stat-val" style="color:var(--yellow)">${total.e}</div><div class="stat-lbl">Empates</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'d')" aria-label="Ver histórico: Derrotas"><div class="stat-val" style="color:var(--red)">${total.d}</div><div class="stat-lbl">Derrotas</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'wr')" aria-label="Ver histórico: Aproveit."><div class="stat-val" style="color:var(--orange)">${wr}%</div><div class="stat-lbl">Aproveit.</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'gf')" aria-label="Ver histórico: Gols Feitos"><div class="stat-val" style="color:var(--orange)">${total.gf}</div><div class="stat-lbl">Gols Feitos</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'gc')" aria-label="Ver histórico: Gols Sofridos"><div class="stat-val" style="color:var(--orange)">${total.gc}</div><div class="stat-lbl">Gols Sofridos</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
+        <button type="button" class="stat-box" onclick="showStatHistory(${pid},'sg')" aria-label="Ver histórico: Saldo"><div class="stat-val" style="color:var(--orange)">${total.sg>0?'+':''}${total.sg}</div><div class="stat-lbl">Saldo</div><div style="font-size:12px;color:var(--gray-light);margin-top:6px">Ver histórico</div></button>
       </div>
     </div>
     ${bestMatchHtml}
