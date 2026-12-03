@@ -1047,6 +1047,24 @@ function renderTable(c) {
 }
 
 // ===== GENERAL =====
+function championshipTitles(pid) {
+  return state.championships.filter(c=>{
+    if(!c.finished || !c.matches.length || !c.matches.every(m=>m.done)) return false;
+    const rows=calcTable(c);
+    if(!rows.length || rows[0].pid!==pid) return false;
+    const next=rows[1];
+    if(!next) return true;
+    const first=rows[0];
+    const criteria=c.format==='chapas-4' ? ['pts','sg','gf'] : ['pts','v','sg','gf','gc'];
+    return criteria.some(key=>first[key]!==next[key]);
+  }).length;
+}
+
+function titleBadge(pid) {
+  const count=championshipTitles(pid);
+  return `<span style="display:inline-block;color:var(--yellow);font-size:14px;font-weight:700;white-space:nowrap" title="Títulos em campeonatos finalizados">🏆 ${count} ${count===1?'título':'títulos'}</span>`;
+}
+
 function renderGeneral() {
   const el = document.getElementById('general-table');
   if(!el) return;
@@ -1063,7 +1081,7 @@ function renderGeneral() {
   const sorted=Object.values(totals).filter(x=>x.j>0 && activePlayers().some(p=>p.id===x.pid)).sort((a,b)=>b.pts-a.pts||b.v-a.v||b.sg-a.sg||b.gf-a.gf||a.gc-b.gc);
   if(!sorted.length){ el.innerHTML='<div class="empty-state"><p>Nenhum jogo registrado ainda</p></div>'; return; }
   let html=`<div style="overflow-x:auto"><table class="data-table"><thead><tr>
-    <th>#</th><th>Jogador</th><th>Camps</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GF</th><th>GC</th><th>SG</th><th>PTS</th>
+    <th>#</th><th>Jogador</th><th>Títulos</th><th>Camps</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GF</th><th>GC</th><th>SG</th><th>PTS</th>
   </tr></thead><tbody>`;
   sorted.forEach((r,i)=>{
     const p=state.players.find(x=>x.id===r.pid);
@@ -1071,6 +1089,7 @@ function renderGeneral() {
     html+=`<tr class="${cls}">
       <td><strong>${i+1}</strong>${i===0?' 🏆':i===1?' 🥈':i===2?' 🥉':''}</td>
       <td><div style="display:flex;align-items:center;gap:8px">${p?playerAvatar(p,28,12):''}<span>${p?.nick||p?.name||'?'}</span></div></td>
+      <td>${titleBadge(r.pid)}</td>
       <td style="color:var(--orange)">${r.champs}</td>
       <td>${r.j}</td><td style="color:var(--green)">${r.v}</td>
       <td style="color:var(--yellow)">${r.e}</td><td style="color:var(--red)">${r.d}</td>
@@ -1244,6 +1263,7 @@ function renderPodium() {
             <div style="font-size:28px;margin-bottom:4px">${medals[i]}</div>
             ${playerAvatar(p, 52, 20)}
             <div style="font-family:'Bebas Neue';font-size:17px;margin-top:8px;color:var(--white);text-align:center;letter-spacing:1px;line-height:1.1">${p?.nick||p?.name||'?'}</div>
+            <div style="margin-top:8px">${titleBadge(r.pid)}</div>
             <div style="font-family:'Orbitron';font-size:22px;font-weight:700;color:${borderColors[i]};margin-top:6px">${r.pts}</div>
             <div style="font-size:11px;color:var(--gray-light);margin-top:2px">pts</div>
             <div style="font-size:11px;color:var(--gray-light);margin-top:4px">${r.v}V ${r.e}E ${r.d}D</div>
