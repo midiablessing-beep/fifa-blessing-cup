@@ -1168,6 +1168,22 @@ function showStatHistory(pid,metric) {
 }
 window.showStatHistory=showStatHistory;
 
+const statHistoryDialog=document.getElementById('stat-history');
+let statHistoryPointerOutside=false;
+function outsideStatHistory(event) {
+  const bounds=statHistoryDialog.getBoundingClientRect();
+  return event.target===statHistoryDialog &&
+    (event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom);
+}
+statHistoryDialog.addEventListener('pointerdown',event=>{
+  statHistoryPointerOutside=outsideStatHistory(event);
+});
+statHistoryDialog.addEventListener('click',event=>{
+  if(statHistoryPointerOutside && outsideStatHistory(event)) statHistoryDialog.close();
+  statHistoryPointerOutside=false;
+});
+statHistoryDialog.addEventListener('close',()=>{statHistoryPointerOutside=false;});
+
 function showPlayerStats(pid) {
   document.querySelectorAll('[id^="statpill-"]').forEach(x=>x.classList.remove('selected'));
   const pill=document.getElementById('statpill-'+pid);
